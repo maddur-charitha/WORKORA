@@ -1,0 +1,35 @@
+// Run with: npm run test:demo
+import {build} from 'esbuild';
+import assert from 'node:assert/strict';
+function storage(){const m=new Map();return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)}}
+globalThis.localStorage=storage();globalThis.sessionStorage=storage();
+const built=await build({entryPoints:['src/services/api.js'],bundle:true,write:false,format:'esm',platform:'node',define:{'import.meta.env':'{"VITE_API_MODE":"demo"}'}});
+const {api}=await import('data:text/javascript;base64,'+Buffer.from(built.outputFiles[0].text).toString('base64'));
+await assert.rejects(api.register({role:'admin',email:'x@test.test',password:'demo1234'}));
+await assert.rejects(api.adminData());
+const worker=await api.register({role:'worker',email:'new@test.test',password:'test12345',fullName:'Test Worker',phone:'9999999999'});
+await api.saveProfile({title:'Event assistant',skills:'Communication',availability:'Weekend',location:'Hyderabad'});
+assert.equal((await api.profile()).userId,worker.id);
+await api.apply(1,'Available');
+await assert.rejects(api.apply(1,'Duplicate'));
+await api.report(1,'Check job details');
+assert.equal((await api.applications()).length,1);
+await assert.rejects(api.adminData());
+api.logout();
+await api.login({role:'employer',email:'employer@workora.test',password:'demo1234'});
+const job=await api.saveJob({title:'Test job',location:'Hyderabad',category:'Events & hospitality',jobType:'Single shift',hourlyRate:250,duration:'1 day',shifts:'Weekend',requiredSkills:'Communication',description:'Test'});
+assert.ok((await api.myJobs()).some(j=>j.id===job.id));
+assert.equal((await api.matches(job.id)).find(x=>x.worker.userId===worker.id).score,100);
+const application=(await api.applications()).find(a=>a.workerId===worker.id);
+await api.updateApplication(application.id,'SHORTLISTED');
+await api.closeJob(job.id);
+assert.ok(!(await api.jobs()).some(j=>j.id===job.id));
+api.logout();
+await api.login({role:'admin',email:'admin@workora.test',password:'demo1234'});
+const admin=await api.adminData();
+assert.ok(admin.reports.some(r=>r.reporterId===worker.id));
+await api.resolveReport(admin.reports.find(r=>r.reporterId===worker.id).id);
+await api.moderateUser(worker.id,'SUSPENDED');
+api.logout();
+await assert.rejects(api.login({role:'worker',email:'new@test.test',password:'test12345'}));
+console.log('Passed: registration, profile, application, duplicate protection, role checks, job creation/closure, matching, status updates, report review, account suspension.');

@@ -1,0 +1,35 @@
+# Backend
+**/target/
+*.class
+
+# Frontend
+**/node_modules/
+**/dist/
+**/coverage/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Local configurations
+**/application-local.properties
+**/application-local.yml
+
+# IDE files
+.vscode/
+.idea/
+*.iml
+
+# Logs
+*.log
+
+# Database files
+*.sql.bak
+*.dump
+*.mv.db
+*.trace.db
+
+# Operating system files
+.DS_Store
+Thumbs.db
